@@ -9,7 +9,7 @@
 
 This document describes **what runs where and what communicates with what** for the current Recipe Roulette product build. It distinguishes implemented processes, in-process modules, locally simulated external systems, and the optional hosted LLM service. It also records where the implementation still differs from the system architecture and Chapter 8–9 objectives.
 
-The system of interest is the Recipe Roulette application. A user supplies available ingredients, a budget (USD), and dietary restrictions; the application requests recipe candidates, obtains estimated ingredient prices, identifies ingredients the user already owns, computes purchase costs, and presents results. The external Grocery Store and LLM API appear in the system context, but their **deployment status differs**: grocery pricing is presently a local stub, and the LLM is simulated by default or hosted when explicitly configured.
+The system of interest is the Recipe Roulette application. A user supplies available ingredients, a budget (USD), and dietary restrictions; the application requests recipe candidates, obtains estimated ingredient prices, identifies ingredients the user already owns, computes purchase costs, and presents results. By default recipes and grocery prices are deterministic local demonstrations. When explicitly configured, OpenAI generates recipes and, with store and ZIP context, separate unverified price estimates. No live retailer pricing service is connected.
 
 ## 2. Deployment topology
 
@@ -27,10 +27,10 @@ User's web browser                                 Developer's computer / local 
                                                 │ llm_api_interface (generation + pricing routing) │
                                                 │       │                        │                   │
                                                 │       ▼                        ▼                   │
-                                                │ stub recipe lists       grocery_store_interface  │
-                                                │ (default mode)          (fixed price dictionary) │
+                                                │ stub recipes + local fixed price dictionary       │
                                                 │       or                                           │
-                                                │ openai_adapter.py ───── HTTPS ────────────────────┼──► OpenAI Responses API
+                                                │ openai_adapter.py (recipes) ───── HTTPS ──────────┼──► OpenAI Responses API
+                                                │ pricing_estimator.py (store/ZIP estimates) ───────┼──► OpenAI Responses API
                                                 └────────────────────────────────────────────────────┘
 ```
 
@@ -46,6 +46,7 @@ User's web browser                                 Developer's computer / local 
 | Recipe-generation boundary | Same Python process; routes to stub or hosted provider | `llm_api_interface/__init__.py` | Implemented; default stub |
 | Local recipe-generation stub | Same Python process | `llm_api_interface/__init__.py` | Implemented, deterministic examples |
 | OpenAI model adapter | Same Python process; outbound HTTPS when enabled | `llm_api_interface/openai_adapter.py` | Implemented as optional integration; live operation not established by offline tests |
+| OpenAI price estimator | Same Python process; outbound HTTPS when store and ZIP are supplied in OpenAI mode | `llm_api_interface/pricing_estimator.py` | Implemented as optional unverified model estimates; no retailer data access |
 | Hosted model provider | External service operated by OpenAI | Not deployed by project | Used only in `openai` mode |
 | Grocery pricing boundary | Same Python process with fixed in-memory prices | `grocery_store_interface/__init__.py` | **Stub, not real data retrieval** |
 | Console walking skeleton | Developer's local terminal | `app.py --cli`; `user_interface/__init__.py` | Retained for Chapter 2 demonstration |
@@ -74,6 +75,7 @@ The latest Innoslate decomposition of **C.2.4 Submit Recipe and Pricing Requests
 
 - `GET /` returns the UI and static assets.
 - The browser collects `ingredients` (`list[str]`, at least one), `budget` (finite positive USD number), and `dietary_restrictions` (`list[str]`, possibly empty).
+- The browser also requires a store from the supported list and a US ZIP code. The API accepts store and ZIP together as optional context.
 - `POST /api/v1/recipes` sends these values in an `application/json` request body to Flask at the same origin. Full API definitions live in `contracts/api-v1.yaml`.
 - On success, Flask returns HTTP 200 with `recipes`, each with a name, priced ingredients, ownership flags, `estimated_total_cost`, `additional_purchase_cost`, and `within_budget`.
 - On malformed/invalid input, the API returns HTTP 400 with `invalid_request` and field details. Provider and server failures return safe `backend_failure` responses with appropriate error status (see API contract).
@@ -93,6 +95,7 @@ The route calls `format_and_validate_api_request()`, then `specify_already_owned
 
 - **Stub source:** A seven-item price dictionary embedded in code, returning USD values; unknown names use the `$1.00` fallback.
 - **OpenAI estimate source:** A separate model request uses the selected store and ZIP as context. It returns unverified estimates and does not access retailer systems.
+- **OpenAI mode without store and ZIP:** The API uses the local demonstration dictionary for backward compatibility.
 - **No retailer network request is made**; no database or verified store pricing is implemented.
 - Returned prices are attached to each recipe before `recipe_service.py` calculates the full and additional-purchase costs.
 
@@ -108,18 +111,19 @@ This behavior should not be confused with the modeled stakeholder criterion comp
 
 ## 5. Runtime configuration and start-up
 
-**Prerequisites:** Python 3.12, a virtual environment, and packages in `requirements.txt` (Flask, OpenAI SDK, pytest). The current setup is local/development only, not an approved public production hosting topology.
+**Prerequisites:** Python 3.12, a virtual environment, and the pinned packages in `requirements.txt` and `requirements-lock.txt`. The current setup is local/development only, not an approved public production hosting topology.
 
 From the repository root on Windows PowerShell:
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m app
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:RECIPE_GENERATION_MODE = "stub"
+Remove-Item Env:OPENAI_API_KEY -ErrorAction SilentlyContinue
+.\.venv\Scripts\python.exe -m app
 ```
 
-Open `http://127.0.0.1:5000`. To run the retained console demonstration instead, use `python -m app --cli`.
+Open `http://127.0.0.1:5000` and stop the server with Ctrl+C. To run the retained console demonstration instead, use `.\.venv\Scripts\python.exe -m app --cli`. See the README for clone and complete setup instructions.
 
 ### 5.1 Environment variables
 
@@ -134,9 +138,11 @@ Example of enabling hosted recipe generation, with a **provider-supported model 
 
 ```powershell
 $env:RECIPE_GENERATION_MODE = "openai"
-$env:OPENAI_API_KEY = "<server-side-key>"
+$key = Read-Host "OpenAI API key" -AsSecureString
+$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new("", $key).Password
+Remove-Variable key
 $env:OPENAI_MODEL = "<available-model-id>"
-python -m app
+.\.venv\Scripts\python.exe -m app
 ```
 
 The repository does not automatically read `.env` files. Keep secrets out of Git and browser code. The configured local Flask server binds to loopback; deployment to a public server requires a separate production-server, secret-management, transport-security, access-control, and logging plan. No such production topology is demonstrated by the current repository.
@@ -149,12 +155,12 @@ The repository does not automatically read `.env` files. Keep secrets out of Git
 | Missing OpenAI key or invalid provider mode | Safe configuration/service error (HTTP 503) |
 | Transient provider timeout, connection error, or selected HTTP statuses | Adapter retries with bounded backoff, at most 10 total attempts |
 | Invalid or unusable model output | Rejects model output and returns safe error (normally HTTP 502); does not treat it as valid recipe data |
-| Grocery pricing data unavailable or unknown | No real external source to fail; unknown names silently receive `$1.00` stub price |
+| Grocery pricing data unavailable or unknown | In demonstration pricing, unknown names receive the `$1.00` stub price. OpenAI estimation failures return an error rather than falling back to stub prices |
 | Dietary and allergen safety | Prompts consider restrictions, but no independently validated guarantee of dietary/allergen compliance |
 | Personal accounts / persistence | Login in the console scenario is a simulation; no real authentication, saved recipe database, or user-history service |
 | Availability / scalability | No production load balancer, hosted deployment, persistence, or uptime measurement documented |
 | Request duration | Live provider may take longer than a 10-second modeled response-time objective because of timeout and retries |
-| Data privacy | In hosted mode, ingredients, budget, and dietary restrictions leave the local process for the configured provider; only use approved data |
+| Data privacy | In hosted mode, ingredients, budget, and dietary restrictions are sent for recipes; generated ingredient names, store, and ZIP are sent for price estimates. Only use approved data |
 
 ## 7. Verification and deployment evidence
 
@@ -168,7 +174,7 @@ The repository does not automatically read `.env` files. Keep secrets out of Git
 Run verification locally:
 
 ```powershell
-python -m pytest
+.\.venv\Scripts\python.exe -m pytest
 ```
 
 **Evidence limit:** File presence and test configuration do not establish a passing test run or a successful live OpenAI deployment. Preserve test results, selected model, test date, and environmental configuration as separate evidence. Never include credentials in that record.
@@ -190,4 +196,4 @@ python -m pytest
 
 ## 9. Summary
 
-Recipe Roulette currently operates as a locally hosted **Flask monolith with modular in-process components**. The browser communicates with the Flask HTTP API, the application validates and processes requests, a recipe-generation boundary uses either deterministic recipes or an optional hosted OpenAI model, and a separate local pricing stub supplies estimated ingredient costs. This topology supports demonstrations and automated component/API testing; it does **not yet provide a real grocery-data adapter, persistent accounts/database, or a verified production deployment**. The architecture model and component specifications remain the controlling source for outstanding design, traceability, and verification decisions.
+Recipe Roulette currently operates as a locally hosted **Flask monolith with modular in-process components**. The browser communicates with the Flask HTTP API, and the application validates and processes requests. Stub mode uses deterministic recipes and local demonstration prices. OpenAI mode uses a hosted model for recipes and, when store and ZIP are supplied, separate unverified price estimates; otherwise it uses local demonstration prices. This topology supports demonstrations and automated component/API testing; it does **not yet provide a real grocery-data adapter, persistent accounts/database, or a verified production deployment**. The architecture model and component specifications remain the controlling source for outstanding design, traceability, and verification decisions.

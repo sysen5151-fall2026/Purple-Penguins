@@ -4,9 +4,11 @@ info:
   version: 1.0.0
   description: >-
     Recipe generation defaults to deterministic local recipes and can be
-    configured to use OpenAI. Grocery pricing remains deterministic in every
-    mode. Ingredient ownership affects estimated additional purchase cost;
-    this is not live grocery pricing or a production recommendation.
+    configured to use OpenAI. Stub mode uses deterministic demonstration prices.
+    OpenAI mode with store and ZIP uses unverified model-generated estimates;
+    without that context it uses demonstration prices. Ingredient ownership
+    affects estimated additional purchase cost. No live retailer prices are
+    retrieved.
 paths:
   /api/v1/recipes:
     post:
@@ -15,7 +17,7 @@ paths:
       description: >-
         Accepts ingredients the user already owns, a budget, and dietary
         restrictions; returns recipes from the configured generation mode and
-        deterministic pricing data with ownership-aware additional purchase costs.
+        estimated pricing with ownership-aware additional purchase costs.
       requestBody:
         required: true
         content:
@@ -25,8 +27,8 @@ paths:
       responses:
         "200":
           description: >-
-            Recipe recommendations with deterministic estimated ingredient
-            prices and totals. Response fields are unchanged across generation modes.
+            Recipe recommendations with estimated ingredient prices and totals.
+            Response fields are unchanged across generation modes.
           content:
             application/json:
               schema:
@@ -132,7 +134,7 @@ components:
           minLength: 1
         ingredients:
           type: array
-          description: Ingredient names and their estimated prices from the local pricing stub.
+          description: Ingredient names and their estimated prices from the configured pricing source.
           items:
             $ref: "#/components/schemas/PricedIngredient"
         estimated_total_cost:
@@ -168,8 +170,9 @@ components:
           description: >-
             Estimated USD amount. Stub mode uses the deterministic local
             dictionary. OpenAI mode with store and ZIP context uses an
-            approximate, unverified model estimate; no retailer pricing system
-            or live product data is queried.
+            approximate, unverified model estimate. OpenAI mode without store
+            and ZIP uses the demonstration dictionary. No retailer pricing
+            system or live product data is queried.
         owned:
           type: boolean
           description: Whether the ingredient exactly matches a user-owned ingredient after case and whitespace normalization.
