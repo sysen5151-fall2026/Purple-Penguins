@@ -4,6 +4,7 @@ from flask import Blueprint, current_app, jsonify, render_template, request
 
 from llm_api_interface import get_recipe_generation_mode
 from llm_api_interface.errors import RecipeGenerationServiceError
+from pricing_timing import start_chapter14_request
 from recipe_service import (
     RecipeRequestValidationError,
     STORE_OPTIONS,
@@ -28,6 +29,7 @@ def home():
 @web.post("/api/v1/recipes")
 def generate_recipes():
     """F.2.4.4: return recipe results from the configured generation mode."""
+    start_chapter14_request()
     payload = request.get_json(silent=True)
     try:
         recipe_request = format_and_validate_api_request(payload)

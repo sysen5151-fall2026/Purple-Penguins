@@ -207,6 +207,7 @@
       return;
     }
     clearErrors();
+    resultsList.replaceChildren();
 
     const ingredients = splitValues(ingredientsInput.value);
     const zipCode = zipCodeInput.value.trim();

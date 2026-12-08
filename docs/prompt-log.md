@@ -4547,3 +4547,82 @@ what model are you using?
 ```text
 @agent Try Again
 ```
+
+#### CHAPTER14-001 — 2026-12-06
+
+- Recorded date/time (Eastern): 2026-12-06T21:41:47.779-05:00
+- Recorded assistant/model ID: `github-copilot-cli`
+- Extraction source: `chat session`
+
+```text
+The team approved implementation of Chapter 14 live verification infrastructure.
+
+Assumptions requiring explicit disposition:
+
+1. VA.3 begins immediately before the Flask test-client POST and ends after the
+   complete response is received; browser rendering is excluded.
+2. VA.4 begins at Flask route entry and ends at the initial OpenAI
+   responses.create() dispatch for recipe generation.
+3. The 30-trial observed completion rate is usable successful responses divided
+   by 30 submitted trials.
+4. No live provider request is executed until separately authorized.
+5. Existing recipe-generation retries remain in effect; pricing is separately
+   requested and has no application-level pricing retry.
+6. The live script must never print or persist credentials and must refuse stub
+   mode, missing API credentials, wrong trial caps, and output overwrite.
+7. Structural usability does not establish dietary compliance or actual
+   retailer-price accuracy.
+8. Existing requirement identifiers TR-014, TR-016, TR-049, STH.1.3.3,
+   Sys.2.2.1, Sys.2.4.1, COMP2.7.1, and COMP2.1.1 are retained; no new
+   Innoslate requirement relationship or requirement ID is invented.
+```
+
+#### CHAPTER13-Semantic-Guardrail-001 - 2026-12-07
+
+- Original prompt reference: pasted corrective-action request for Chapter 13
+- Development objective: prevent structurally valid but dietary-incompatible
+  OpenAI and stub recipes from reaching pricing or browser presentation
+- Repository artifacts: `llm_api_interface/dietary_validator.py`,
+  `llm_api_interface/openai_adapter.py`,
+  `llm_api_interface/__init__.py`, `recipe_service.py`,
+  `user_interface/static/js/recipe-roulette.js`,
+  `contracts/api-v1.yaml`, and `docs/adr/0002-deterministic-dietary-containment.md`
+
+Decision summary:
+
+1. Structural validation remains separate from deterministic semantic validation.
+2. Vegetarian, vegan, gluten-free, explicit exclusions, and bounded allergen
+   rules are implemented in an application-side validator.
+3. Unsupported or ambiguous hard restrictions fail closed.
+4. A semantic provider conflict returns the existing HTTP 502
+   `backend_failure` contract and does not retry.
+5. Rejected recipes do not enter pricing or browser rendering.
+6. Existing Pasta Carbonara/bacon behavior is corrected in restricted scenarios;
+   unrestricted stub behavior remains deterministic.
+
+Rejected behavior:
+
+- No longer accept a vegetarian provider response containing bacon.
+- Do not retry semantic rejection as a provider attempt.
+- Do not claim dietary or allergen safety from ingredient-name validation.
+
+Automated verification:
+
+- `tests/test_dietary_validator.py`
+- `test_openai_rejects_structurally_valid_recipe_violating_vegetarian_constraint`
+- `test_recipe_endpoint_contains_semantically_invalid_openai_response`
+- `test_stub_mode_rejects_restricted_carbonara`
+- Request-validation, false-positive, mixed-response, and alias coverage
+
+Remaining limitations:
+
+- Product labels, preparation cross-contamination, hidden ingredients,
+  medical suitability, and every possible compound ingredient are not verified.
+- New live Chapter 14 evidence is required for the guarded implementation
+  baseline.
+- Existing Chapter 14 result files remain unchanged.
+- Innoslate model changes are proposed only; no XML or entity relationship was
+  modified.
+
+Human reviewer pending confirmation: implementation behavior and proposed
+traceability require review. No human approval is inferred from this entry.

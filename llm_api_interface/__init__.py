@@ -6,6 +6,7 @@ import os
 from grocery_store_interface import get_ingredient_pricing
 from pricing_timing import measure_stage
 
+from .dietary_validator import validate_recipes_against_restrictions
 from .errors import RecipeGenerationServiceError
 
 
@@ -50,6 +51,18 @@ def send_recipe_requirements(ingredients, budget, dietary_restrictions):
     mode = get_recipe_generation_mode()
     if mode == "stub":
         recipes = copy.deepcopy(_STUB_RECIPES)
+        try:
+            validate_recipes_against_restrictions(
+                recipes,
+                dietary_restrictions,
+            )
+        except ValueError as error:
+            raise RecipeGenerationServiceError(
+                "The generated recipes could not be verified against your "
+                "dietary restrictions. No recommendations were returned.",
+                status_code=502,
+                log_message=f"Stub semantic dietary validation failed ({error}).",
+            ) from error
         print(f"[LLM API] Generated {len(recipes)} deterministic stub recipes.")
     elif mode == "openai":
         from .openai_adapter import generate_recipes

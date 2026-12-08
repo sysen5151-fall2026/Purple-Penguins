@@ -157,6 +157,11 @@ def test_C242_12_restrictions_must_contain_nonblank_strings(valid_request, bad_i
     assert_invalid(valid_request, "dietary_restrictions.1")
 
 
+def test_unsupported_hard_restriction_is_rejected_at_request_validation(valid_request):
+    valid_request["dietary_restrictions"] = ["keto"]
+    assert_invalid(valid_request, "dietary_restrictions")
+
+
 def test_C242_13_multiple_invalid_fields_are_aggregated(valid_request):
     valid_request.update(
         ingredients=["", 3],

@@ -192,3 +192,69 @@ for modeled action traceability, CSV columns, simulation values, and comparison
 limitations. The benchmark mapping was documented against the earlier XML export, which
 contained no S.3 pricing sequence. Do not treat the isolated experimental LLM
 benchmark as verification of the implemented end-to-end pricing workflow.
+
+## Chapter 14 Live Verification
+
+The Chapter 14 verification runs are manually invoked and are not included in
+ordinary pytest or GitHub CI. They exercise 30 valid requests against the live
+Flask `/api/v1/recipes` endpoint in OpenAI mode.
+
+See [the Chapter 14 methodology](docs/verification/chapter14-methodology.md)
+and [the results template](docs/verification/chapter14-results-template.md).
+The representative fixture is
+`fixtures/chapter14/representative-requests.json`.
+
+Only after separate authorization, set the server environment in PowerShell:
+
+```powershell
+$env:RECIPE_GENERATION_MODE = "openai"
+$key = Read-Host "OpenAI API key" -AsSecureString
+$env:OPENAI_API_KEY = [System.Net.NetworkCredential]::new("", $key).Password
+Remove-Variable key
+$env:OPENAI_MODEL = "<configured accessible model>"
+$env:OPENAI_TIMEOUT_SECONDS = "30"
+```
+
+Do not print or persist the key. Run exactly 30 live application submissions:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.verify_chapter14 --live --runs 30 --max-requests 30
+```
+
+The script requires the exact confirmation:
+
+```text
+I AUTHORIZE 30 PAID LIVE REQUESTS
+```
+
+It refuses to run in stub mode, refuses missing credentials, refuses a run
+count other than 30, refuses output overwrite, and does not repeat failed
+trials. Recipe generation and AI pricing are separate provider calls, and
+recipe generation may retry, so provider attempt count can exceed 30.
+
+Output locations default to `results/chapter14/`:
+
+- raw trial CSV: `live-raw-<UTC timestamp>.csv`;
+- summary CSV: `live-summary-<UTC timestamp>.csv`.
+
+An explicit `--output` path controls the raw CSV location and creates a
+matching `-summary.csv` file. The script returns nonzero for setup or
+confirmation cancellation, but the CSV summary states observed verification
+PASS, FAIL, or INCONCLUSIVE results.
+
+### Dietary semantic containment
+
+Recipe Roulette applies deterministic, application-side validation after
+provider response structure is accepted and before pricing. It supports
+vegetarian, vegan, gluten-free, explicit `no`/`avoid` ingredient exclusions,
+and the documented peanut, tree-nut, milk/dairy, egg, wheat, soy, fish,
+shellfish, and sesame rules.
+
+A supported conflict rejects the whole response through the established HTTP
+502 `backend_failure` contract. Unsupported or ambiguous hard restrictions
+are rejected from the request through HTTP 400. Semantic rejection does not
+retry and never enters the pricing workflow.
+
+This guardrail evaluates only ingredient names and supported rules. It does
+not verify product labels, medical safety, hidden ingredients, or
+cross-contamination. Verify ingredients and allergens independently.

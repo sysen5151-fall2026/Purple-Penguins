@@ -402,7 +402,6 @@ def test_recipe_endpoint_rejects_invalid_ingredients(client, ingredients):
 def test_recipe_endpoint_normalizes_preferences_and_passes_restrictions(
     client, monkeypatch
 ):
-    original_send = recipe_service.send_recipe_requirements
     submitted = {}
 
     def capture_request(ingredients, budget, dietary_restrictions):
@@ -411,7 +410,12 @@ def test_recipe_endpoint_normalizes_preferences_and_passes_restrictions(
             budget=budget,
             dietary_restrictions=dietary_restrictions,
         )
-        return original_send(ingredients, budget, dietary_restrictions)
+        return [
+            {
+                "name": "Vegetarian Spinach Pasta",
+                "ingredients": ["pasta", "spinach"],
+            }
+        ]
 
     monkeypatch.setattr(recipe_service, "send_recipe_requirements", capture_request)
     response = client.post(

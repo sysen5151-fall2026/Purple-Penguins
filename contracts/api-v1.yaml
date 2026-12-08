@@ -46,7 +46,10 @@ paths:
               schema:
                 $ref: "#/components/schemas/BackendFailure"
         "502":
-          description: The configured upstream recipe provider returned unusable data.
+          description: >-
+            The configured upstream recipe provider returned unusable data or a
+            structurally valid recipe response that conflicts with supported
+            dietary restrictions.
           content:
             application/json:
               schema:
@@ -84,7 +87,13 @@ components:
           description: User's monetary budget in USD.
         dietary_restrictions:
           type: array
-          description: Dietary restrictions supplied for this recipe request; an empty list means none.
+          description: >-
+            Dietary restrictions supplied for this recipe request; an empty list
+            means none. Supported hard restrictions include vegetarian, vegan,
+            gluten-free, and explicitly documented allergen/ingredient
+            exclusions. Unsupported or ambiguous hard restrictions are rejected
+            with HTTP 400. Structurally valid provider recipes that conflict
+            with a supported restriction are rejected as a whole with HTTP 502.
           items:
             type: string
             minLength: 1

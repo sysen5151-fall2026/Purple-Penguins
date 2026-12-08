@@ -85,9 +85,10 @@ The latest Innoslate decomposition of **C.2.4 Submit Recipe and Pricing Requests
 
 The route calls `format_and_validate_api_request()`, then `specify_already_owned_recipe_ingredients()`, and finally `submit_recipe_and_pricing_requests()`. The submission function calls `llm_api_interface.send_recipe_requirements(ingredients, budget, dietary_restrictions)`.
 
-- **Stub mode (default):** In-process deterministic recipe records are returned; no external LLM request occurs. These recipes do **not** demonstrate adherence to dietary preferences.
+- **Stub mode (default):** In-process deterministic recipe records are returned; no external LLM request occurs. Restricted requests apply the same deterministic dietary guardrail to these fixed recipes.
 - **OpenAI mode:** The server-side `openai_adapter.generate_recipes()` sends the submitted ingredients, budget, and restrictions to the OpenAI Responses API over HTTPS. The desired model output is a JSON object containing `recipes`, an array of objects containing only `name` and an `ingredients` string array. When store and ZIP context are supplied, a separate OpenAI Responses request estimates prices for the generated ingredient names. These are not verified retailer prices or live product data.
-- The model adapter validates parsed responses and raises controlled errors on missing access, invalid responses, non-retryable service errors, or exhausted retries. Transient failures use bounded retries of **up to ten total attempts**, with a configurable per-attempt timeout (default 30 seconds).
+- After structural parsing, `dietary_validator.validate_recipes_against_restrictions()` evaluates the complete OpenAI or stub recipe response. Identifiable conflicts reject the whole response before pricing and return safe HTTP 502 errors. Unsupported or ambiguous hard restrictions are rejected from the API request with HTTP 400.
+- The model adapter raises controlled errors on missing access, invalid responses, semantic conflicts, non-retryable service errors, or exhausted retries. Transient failures use bounded retries of **up to ten total attempts**, with a configurable per-attempt timeout (default 30 seconds). Semantic conflicts do not retry.
 
 ### 4.3 Recipe-generation interface → grocery pricing boundary
 

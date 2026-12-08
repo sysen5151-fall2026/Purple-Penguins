@@ -1,0 +1,9 @@
+trial_id,scenario_id,timestamp,configured_openai_model,end_to_end_response_time_s,request_processing_latency_s,http_response_status,usable_response_status,recipe_count,recipe_generation_attempt_count,pricing_request_attempt_count,error_classification,error_description,verification_notes
+TRIAL-01,VA3-001,2026-12-08T00:40:42.700236+00:00,<configured accessible model>,1.0948642,0.1837614,502,no,0,1,0,backend_failure,Recipe generation is temporarily unavailable. Please try again.,
+TRIAL-02,VA3-002,2026-12-08T00:40:43.054151+00:00,<configured accessible model>,0.3535733,0.1726038,502,no,0,1,0,backend_failure,Recipe generation is temporarily unavailable. Please try again.,
+TRIAL-03,VA3-003,2026-12-08T00:40:43.528496+00:00,<configured accessible model>,0.4849636,0.1508146,502,no,0,1,0,backend_failure,Recipe generation is temporarily unavailable. Please try again.,
+TRIAL-04,VA3-004,2026-12-08T00:40:43.893812+00:00,<configured accessible model>,0.3592558,0.1502312,502,no,0,1,0,backend_failure,Recipe generation is temporarily unavailable. Please try again.,
+TRIAL-05,VA3-005,2026-12-08T00:40:44.489929+00:00,<configured accessible model>,0.5897858,0.1530683,502,no,0,1,0,backend_failure,Recipe generation is temporarily unavailable. Please try again.,
+TRIAL-06,VA3-006,2026-12-08T00:40:44.939013+00:00,<configured accessible model>,0.4500664,0.1534673,502,no,0,1,0,backend_failure,Recipe generation is temporarily unavailable. Please try again.,
+TRIAL-07,VA3-007,2026-12-08T00:40:45.283801+00:00,<configured accessible model>,0.3486385,0.1609705,502,no,0,1,0,backend_failure,Recipe generation is temporarily unavailable. Please try again.,
+TRIAL-08,VA3-008,2026-12-08T00:40:45.644213+00:00,<configured accessible model>,0.3551446,0.1512607,502,no,0,1,0,backend_failure,Recipe generation is temporarily unavailable. Please try again.,

@@ -55,4 +55,6 @@ retries. Do not use this procedure if paid requests are not authorized.
 The server sends the selected store and ZIP with ingredient names to OpenAI
 for approximate pricing. These are **not verified retailer prices** or live
 inventory, package, or checkout quotes. Dietary or allergen safety is not
-guaranteed; verify ingredients yourself.
+guaranteed; verify ingredients yourself. Supported restrictions are checked
+deterministically against generated ingredient names before pricing. This does
+not inspect product labels or account for cross-contamination.

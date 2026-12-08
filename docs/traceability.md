@@ -229,7 +229,7 @@ The repository’s XML10 review records a retry-limit inconsistency: STH.1.1.14 
 
 ## AI-specific semantic verification finding (IV.05.SEM.01)
 
-The existing `tests/test_openai_integration.py::test_openai_request_uses_structured_output_and_user_preferences` supplies `['vegetarian']` and accepts Pasta Carbonara containing bacon. This is valid structured output but contradicts the dietary preference. A passing test therefore demonstrates request propagation and schema handling, not semantic containment. The adapter accepts the incorrect response; this fixture does not exercise the complete Flask/browser path. TR-009 and TR-020 retain their Partial status and include this evidence. No additional test or live provider call was performed. The root cause classification remains pending requirements review.
+The original `tests/test_openai_integration.py::test_openai_request_uses_structured_output_and_user_preferences` supplied `['vegetarian']` and accepted Pasta Carbonara containing bacon. That baseline test evidence demonstrated structured validation but not semantic containment. The implementation now uses a separate compatible vegetarian fixture and a dedicated bacon regression test. TR-009 and TR-020 remain trace anchors; the repository implementation is now partially corrected for deterministic supported restrictions, while product-label, medical, and cross-contamination safety remain outside scope.
 
 ## Chapter 10.4 pricing benchmark traceability
 
@@ -387,4 +387,35 @@ The following records retain the original model trace caveats, code-mapping basi
 - Retained the repository document's global-ID, ICOM, browser workflow, ingredient ownership, API integration, demonstration limitation, and benchmark views.
 - Updated historical XML10 statements against the December 4 export where explicitly checked: unnamed F.2.1, F.3.4 allocation, additional C.2.4 requirement links, and S.3 LLM scenario. Historical ICOM notes are labeled rather than represented as fully reverified current relationships.
 - Added the existing semantic-containment finding to TR-009 and TR-020 without changing implementation coverage or inventing tests. No model, source code, original document, or CI result was changed.
+
+## Chapter 14 Verification Trace
+
+The exact verification identifiers and relationships used here are limited to
+those present in the repository's consolidated Innoslate export. The repository
+has direct names for the following:
+
+| Verification activity | Requirement / trace link | Measurement scope | Evidence status |
+|---|---|---|---|
+| VA.3 — End-to-End Performance Verification | STH.1.3.3 — Generate a recipe within 10 seconds of a user's request; Sys.2.2.1 — Recipe Generation Response Time; TR-014; TR-049 | From Flask test-client POST submission through complete HTTP response receipt, including live recipe generation, live AI pricing, retries, and response assembly. Browser rendering excluded. | Infrastructure implemented; live evidence pending separately authorized execution. |
+| VA.4 — Request Processing Latency Verification | COMP2.7.1 — Request Processing Latency; TR-014 | From Flask route entry through initial recipe-generation OpenAI dispatch. External inference, waiting, retry delays, pricing, cost calculation, and browser rendering excluded. | Instrumentation implemented; live evidence pending separately authorized execution. |
+| 99% valid-request completion | Sys.2.4.1 — Recipe Generation Reliability; COMP2.1.1 — Suitability Requirements; TR-016 | 30 submitted valid application requests; successful usable HTTP 200 response ÷ 30. Structural usability only. | Infrastructure implemented; no live results or population-confidence claim. |
+
+## Dietary semantic containment trace
+
+| Trace element | Repository implementation | Verification |
+|---|---|---|
+| TR-009 / TR-020 | F.3.2 Generate Recipes and C.3.2 provider response boundary; F.2.4.4/C.2.4.4 submission and F.2.7 presentation boundary | Deterministic adapter and endpoint tests, including the original vegetarian/bacon regression |
+| F.2.4.4 — Submit Recipe and Pricing Requests | `llm_api_interface/dietary_validator.py` is executed after structural parsing and before `request_pricing()` | Semantic rejection test verifies pricing is not invoked |
+| C.2.4.4 — Request Submission Component | `llm_api_interface/openai_adapter.py` and stub boundary | No semantic retry; existing ten-attempt recipe-provider retry remains |
+| F.3.2 — Generate Recipes | `openai_adapter.generate_recipes()` and `llm_api_interface.send_recipe_requirements()` | Compatible and incompatible mocked provider responses |
+| F.2.7 — Display Recipes and Pricing Results | Browser clears stale results before submission and only calls `renderRecipes()` after HTTP success | Existing browser error path retains safe API messages |
+
+The proposed application-side modeled semantic-validation function and physical
+allocation require separate Innoslate review. No new model entity or
+relationship is claimed by this repository implementation.
+
+The requirement text for a separate one-second processing target and the exact
+99% valid-request threshold was not available as a complete standalone export
+field beyond the existing consolidated trace references. The methodology retains
+the team-approved task thresholds and does not infer additional requirement IDs.
 

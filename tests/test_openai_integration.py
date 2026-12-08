@@ -23,6 +23,17 @@ _RECIPE_RESPONSE = json.dumps(
     }
 )
 
+_VEGETARIAN_RECIPE_RESPONSE = json.dumps(
+    {
+        "recipes": [
+            {
+                "name": "Spinach Tomato Pasta",
+                "ingredients": ["pasta", "spinach", "tomatoes"],
+            }
+        ]
+    }
+)
+
 
 class _TransientConnectionFailure(Exception):
     pass
@@ -70,11 +81,28 @@ def test_stub_mode_is_default_and_does_not_require_credentials(monkeypatch):
     assert "estimated_price" not in recipes[0]
 
 
+def test_stub_mode_rejects_restricted_carbonara(monkeypatch):
+    monkeypatch.setenv("RECIPE_GENERATION_MODE", "stub")
+
+    with pytest.raises(RecipeGenerationServiceError) as error:
+        llm_api_interface.send_recipe_requirements(
+            ["pasta", "eggs"],
+            20.0,
+            ["vegetarian"],
+        )
+
+    assert error.value.status_code == 502
+    assert "could not be verified" in error.value.public_message
+
+
 def test_openai_request_uses_structured_output_and_user_preferences(
     monkeypatch,
 ):
     monkeypatch.setenv("RECIPE_GENERATION_MODE", "openai")
-    calls = _install_fake_openai(monkeypatch, [_RECIPE_RESPONSE])
+    calls = _install_fake_openai(
+        monkeypatch,
+        [_VEGETARIAN_RECIPE_RESPONSE],
+    )
 
     recipes = llm_api_interface.send_recipe_requirements(
         [" spinach ", "eggs"], 25.5, ["vegetarian"]
@@ -82,8 +110,8 @@ def test_openai_request_uses_structured_output_and_user_preferences(
 
     assert recipes == [
         {
-            "name": "Pasta Carbonara",
-            "ingredients": ["pasta", "eggs", "bacon"],
+            "name": "Spinach Tomato Pasta",
+            "ingredients": ["pasta", "spinach", "tomatoes"],
         }
     ]
     request = calls[0]
@@ -97,6 +125,28 @@ def test_openai_request_uses_structured_output_and_user_preferences(
     assert request["text"]["format"]["strict"] is True
     assert request["max_output_tokens"] == openai_adapter.MAX_OUTPUT_TOKENS
     assert set(recipes[0]) == {"name", "ingredients"}
+
+
+def test_openai_rejects_structurally_valid_recipe_violating_vegetarian_constraint(
+    monkeypatch,
+):
+    monkeypatch.setenv("RECIPE_GENERATION_MODE", "openai")
+    delays = []
+    monkeypatch.setattr(openai_adapter.time, "sleep", delays.append)
+    calls = _install_fake_openai(monkeypatch, [_RECIPE_RESPONSE])
+
+    with pytest.raises(RecipeGenerationServiceError) as error:
+        llm_api_interface.send_recipe_requirements(
+            ["pasta", "eggs"],
+            20.0,
+            ["vegetarian"],
+        )
+
+    assert error.value.status_code == 502
+    assert "could not be verified" in error.value.public_message
+    assert "bacon" not in error.value.public_message
+    assert len(calls) == 1
+    assert delays == []
 
 
 def test_openai_success_on_first_attempt_uses_one_request(monkeypatch):
@@ -411,6 +461,42 @@ def test_live_api_keeps_phase5_pricing_and_ownership_calculation(
         ingredient for ingredient in recipe["ingredients"]
         if ingredient["name"] == "eggs"
     )["owned"] is True
+
+
+def test_recipe_endpoint_contains_semantically_invalid_openai_response(
+    monkeypatch,
+):
+    monkeypatch.setenv("RECIPE_GENERATION_MODE", "openai")
+    calls = _install_fake_openai(monkeypatch, [_RECIPE_RESPONSE])
+
+    def forbidden_pricing(*args, **kwargs):
+        pytest.fail("Semantic rejection must prevent the pricing workflow.")
+
+    monkeypatch.setattr(
+        "recipe_service.request_pricing",
+        forbidden_pricing,
+    )
+    client = app.create_app({"TESTING": True}).test_client()
+
+    response = client.post(
+        "/api/v1/recipes",
+        json={
+            "ingredients": ["pasta", "eggs"],
+            "budget": 20,
+            "dietary_restrictions": ["vegetarian"],
+            "store": "Wegmans",
+            "zip_code": "14850",
+        },
+    )
+    body = response.get_json()
+
+    assert response.status_code == 502
+    assert body["error"]["code"] == "backend_failure"
+    assert "could not be verified" in body["error"]["message"]
+    assert "recipes" not in body
+    assert "bacon" not in response.get_data(as_text=True)
+    assert "test-api-key" not in response.get_data(as_text=True)
+    assert len(calls) == 1
 
 
 def test_live_api_missing_credentials_returns_safe_503(monkeypatch):

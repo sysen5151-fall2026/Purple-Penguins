@@ -6,6 +6,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import NotRequired, TypedDict
 
 from llm_api_interface import request_pricing, send_recipe_requirements
+from llm_api_interface.dietary_validator import parse_restrictions
 from pricing_timing import measure_stage
 
 STORE_OPTIONS = (
@@ -229,6 +230,15 @@ def format_and_validate_api_request(payload: object) -> RecipeRequest:
                     )
                 else:
                     dietary_restrictions.append(value.strip())
+        if isinstance(restrictions_value, list):
+            parsed_restrictions = parse_restrictions(dietary_restrictions)
+            if parsed_restrictions.unsupported:
+                field_errors["dietary_restrictions"] = (
+                    "Unsupported or ambiguous dietary restriction(s): "
+                    + ", ".join(parsed_restrictions.unsupported)
+                    + ". Supported hard restrictions are vegetarian, vegan, "
+                    "gluten-free, and the documented allergen exclusions."
+                )
 
     store: str | None = None
     zip_code: str | None = None
