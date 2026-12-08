@@ -14,6 +14,12 @@ from openai import (
     RateLimitError,
 )
 
+from pricing_timing import (
+    mark_initial_recipe_dispatch,
+    record_recipe_generation_attempt,
+)
+
+from .dietary_validator import validate_recipes_against_restrictions
 from .errors import RecipeGenerationServiceError
 
 MAX_TOTAL_ATTEMPTS = 10
@@ -110,6 +116,8 @@ def generate_recipes(
 
     for attempt in range(1, MAX_TOTAL_ATTEMPTS + 1):
         try:
+            mark_initial_recipe_dispatch()
+            record_recipe_generation_attempt()
             response = client.responses.create(
                 model=model,
                 input=request_input,
@@ -161,7 +169,20 @@ def generate_recipes(
                 ),
             ) from error
 
-        return _parse_response(response.output_text)
+        parsed_recipes = _parse_response(response.output_text)
+        try:
+            validate_recipes_against_restrictions(
+                parsed_recipes,
+                dietary_restrictions,
+            )
+        except ValueError as error:
+            raise RecipeGenerationServiceError(
+                "The generated recipes could not be verified against your "
+                "dietary restrictions. No recommendations were returned.",
+                status_code=502,
+                log_message=f"Semantic dietary validation failed ({error}).",
+            ) from error
+        return parsed_recipes
 
     raise AssertionError("The bounded OpenAI retry loop exited unexpectedly.")
 

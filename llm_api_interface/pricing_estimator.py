@@ -11,7 +11,10 @@ from openai import APIStatusError, OpenAI, OpenAIError
 
 from .openai_adapter import DEFAULT_MODEL, MAX_OUTPUT_TOKENS, _read_timeout
 from .errors import RecipeGenerationServiceError
-from pricing_timing import measure_stage
+from pricing_timing import (
+    measure_stage,
+    record_pricing_request_attempt,
+)
 
 
 _PRICING_SCHEMA = {
@@ -194,6 +197,7 @@ def request_price_estimates(
 ) -> object:
     """Send one structured pricing request without retrying."""
     try:
+        record_pricing_request_attempt()
         response = client.responses.create(
             model=model,
             input=request_input,
