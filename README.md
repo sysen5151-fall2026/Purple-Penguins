@@ -37,6 +37,9 @@ The main Recipe Roulette demonstration uses OpenAI to generate recipes from
 user preferences and estimate ingredient prices using the selected store and
 ZIP code. Complete the Windows setup above before proceeding.
 
+***Note for Grader:*** Open AI key is available in comments section of submission due to security concerns over having it in the repository.
+If this key is not present, please default to the Offline Demonstration (fallback) section of this Readme.md
+
 <a id="optional-openai-recipe-generation"></a>
 
 ### 1. Configure OpenAI and start the application
